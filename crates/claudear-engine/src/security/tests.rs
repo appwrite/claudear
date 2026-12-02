@@ -911,7 +911,7 @@ async fn a_refused_move_releases_the_report_for_the_next_poll() {
 
     let report = harness.report("1");
     assert_eq!(report.state, SecurityReportState::Received);
-    assert!(harness.source.notes.lock().unwrap().is_empty());
+    assert_eq!(harness.source.notes.lock().unwrap().len(), 1);
     assert_eq!(
         harness.inbox.poll_decision(&issue).unwrap(),
         SecurityPollDecision::Route

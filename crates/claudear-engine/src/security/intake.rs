@@ -280,9 +280,6 @@ impl SecurityInbox {
         mailbox_id: &str,
         confidence: f64,
     ) -> Result<()> {
-        self.source
-            .move_conversation(&report.conversation_id, mailbox_id)
-            .await?;
         if let Err(error) = self
             .source
             .add_comment(&report.conversation_id, SUPPORT_NOTE)
@@ -290,6 +287,9 @@ impl SecurityInbox {
         {
             tracing::warn!(error = %error, report_id = report.id, "failed to note a support forward");
         }
+        self.source
+            .move_conversation(&report.conversation_id, mailbox_id)
+            .await?;
         self.tracker.transition_security_report(
             report.id,
             SecurityReportState::Assessing,
@@ -305,7 +305,6 @@ impl SecurityInbox {
     }
 
     async fn close_spam(&self, report: &SecurityReport, confidence: f64) -> Result<()> {
-        self.run_spam_action(&report.conversation_id).await?;
         if let Err(error) = self
             .source
             .add_comment(&report.conversation_id, SPAM_NOTE)
@@ -313,6 +312,7 @@ impl SecurityInbox {
         {
             tracing::warn!(error = %error, report_id = report.id, "failed to note a spam closure");
         }
+        self.run_spam_action(&report.conversation_id).await?;
         self.tracker.record_security_event(
             Some(report.id),
             None,
