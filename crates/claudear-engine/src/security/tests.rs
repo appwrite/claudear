@@ -769,6 +769,13 @@ async fn spam_is_closed_with_a_note_and_never_replied_to() {
     );
 }
 
+fn spam_verdict(harness: &Harness) {
+    harness.agent.respond(
+        Query::Screening,
+        json!({"verdict": "spam", "confidence": 0.95, "reason": "marketing"}),
+    );
+}
+
 #[tokio::test]
 async fn spam_action_marks_spam_and_falls_back_to_closing() {
     let config = SecurityInboxConfig {
@@ -776,10 +783,7 @@ async fn spam_action_marks_spam_and_falls_back_to_closing() {
         ..test_config()
     };
     let harness = Harness::build(config, |inbox| inbox);
-    harness.agent.respond(
-        Query::Screening,
-        json!({"verdict": "spam", "confidence": 1.0, "reason": "phishing"}),
-    );
+    spam_verdict(&harness);
     harness
         .route(&report_issue("1", REPORT_BODY, reported(0)))
         .await;
@@ -798,13 +802,6 @@ async fn spam_action_marks_spam_and_falls_back_to_closing() {
         vec!["2".to_string()]
     );
     assert_eq!(harness.report("2").state, SecurityReportState::Spam);
-}
-
-fn spam_verdict(harness: &Harness) {
-    harness.agent.respond(
-        Query::Screening,
-        json!({"verdict": "spam", "confidence": 0.95, "reason": "marketing"}),
-    );
 }
 
 #[tokio::test]
@@ -911,7 +908,10 @@ async fn a_refused_move_releases_the_report_for_the_next_poll() {
 
     let report = harness.report("1");
     assert_eq!(report.state, SecurityReportState::Received);
-    assert_eq!(harness.source.notes.lock().unwrap().len(), 1);
+    assert_eq!(
+        harness.source.calls_on("1"),
+        vec![SourceCall::Note("1".to_string())]
+    );
     assert_eq!(
         harness.inbox.poll_decision(&issue).unwrap(),
         SecurityPollDecision::Route
