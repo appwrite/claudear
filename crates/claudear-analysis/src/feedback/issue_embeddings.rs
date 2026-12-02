@@ -422,6 +422,7 @@ mod tests {
             metadata,
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         };
 
         let text = build_embedding_text(&issue);
@@ -460,6 +461,7 @@ mod tests {
             metadata: HashMap::new(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         }
     }
 

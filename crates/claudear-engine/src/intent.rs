@@ -191,6 +191,7 @@ mod tests {
             metadata: HashMap::new(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         }
     }
 

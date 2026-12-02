@@ -78,12 +78,14 @@ fn reply_outcome(verdict: &Verdict) -> Option<SecurityOutcome> {
 }
 
 impl SecurityInbox {
-    /// A conversation without a creation time is treated as old, so the
-    /// existing backlog stays untouched.
+    /// A conversation with no creation time and no dated customer message counts as old.
     fn predates_processing(&self, issue: &Issue) -> bool {
-        match (self.config.process_after, issue.created_at) {
+        match (
+            self.config.process_after,
+            issue.last_customer_message_at.max(issue.created_at),
+        ) {
             (None, _) => false,
-            (Some(after), Some(created_at)) => created_at < after,
+            (Some(after), Some(activity)) => activity < after,
             (Some(_), None) => true,
         }
     }
@@ -277,9 +279,6 @@ impl SecurityInbox {
         mailbox_id: &str,
         confidence: f64,
     ) -> Result<()> {
-        self.source
-            .move_conversation(&report.conversation_id, mailbox_id)
-            .await?;
         if let Err(error) = self
             .source
             .add_comment(&report.conversation_id, SUPPORT_NOTE)
@@ -287,6 +286,9 @@ impl SecurityInbox {
         {
             tracing::warn!(error = %error, report_id = report.id, "failed to note a support forward");
         }
+        self.source
+            .move_conversation(&report.conversation_id, mailbox_id)
+            .await?;
         self.tracker.transition_security_report(
             report.id,
             SecurityReportState::Assessing,
@@ -302,7 +304,6 @@ impl SecurityInbox {
     }
 
     async fn close_spam(&self, report: &SecurityReport, confidence: f64) -> Result<()> {
-        self.run_spam_action(&report.conversation_id).await?;
         if let Err(error) = self
             .source
             .add_comment(&report.conversation_id, SPAM_NOTE)
@@ -310,6 +311,7 @@ impl SecurityInbox {
         {
             tracing::warn!(error = %error, report_id = report.id, "failed to note a spam closure");
         }
+        self.run_spam_action(&report.conversation_id).await?;
         self.tracker.record_security_event(
             Some(report.id),
             None,
