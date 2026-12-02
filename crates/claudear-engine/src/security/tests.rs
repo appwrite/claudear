@@ -193,6 +193,22 @@ struct SentReply {
     status: Option<ConversationStatus>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+enum SourceCall {
+    Note(String),
+    Resolve(String),
+    MarkSpam(String),
+    Move(String),
+}
+
+impl SourceCall {
+    fn conversation_id(&self) -> &str {
+        match self {
+            Self::Note(id) | Self::Resolve(id) | Self::MarkSpam(id) | Self::Move(id) => id,
+        }
+    }
+}
+
 #[derive(Default)]
 struct MockSource {
     replies: Mutex<Vec<SentReply>>,
@@ -202,6 +218,7 @@ struct MockSource {
     spammed: Mutex<Vec<String>>,
     notes: Mutex<Vec<(String, String)>>,
     moved: Mutex<Vec<(String, String)>>,
+    calls: Mutex<Vec<SourceCall>>,
     mark_spam_fails: AtomicBool,
     move_fails: AtomicBool,
 }
@@ -228,6 +245,20 @@ impl MockSource {
         self.replies()
             .into_iter()
             .filter(|reply| reply.conversation_id == conversation_id)
+            .collect()
+    }
+
+    fn record(&self, call: SourceCall) {
+        self.calls.lock().unwrap().push(call);
+    }
+
+    fn calls_on(&self, conversation_id: &str) -> Vec<SourceCall> {
+        self.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|call| call.conversation_id() == conversation_id)
+            .cloned()
             .collect()
     }
 }
@@ -260,6 +291,7 @@ impl IssueSource for MockSource {
 
     async fn resolve_issue(&self, issue_id: &str) -> Result<()> {
         self.resolved.lock().unwrap().push(issue_id.to_string());
+        self.record(SourceCall::Resolve(issue_id.to_string()));
         Ok(())
     }
 
@@ -268,6 +300,7 @@ impl IssueSource for MockSource {
             .lock()
             .unwrap()
             .push((issue_id.to_string(), comment.to_string()));
+        self.record(SourceCall::Note(issue_id.to_string()));
         Ok(())
     }
 
@@ -298,6 +331,7 @@ impl IssueSource for MockSource {
             return Err(Error::Other("spam status refused".to_string()));
         }
         self.spammed.lock().unwrap().push(issue_id.to_string());
+        self.record(SourceCall::MarkSpam(issue_id.to_string()));
         Ok(())
     }
 
@@ -309,6 +343,7 @@ impl IssueSource for MockSource {
             .lock()
             .unwrap()
             .push((issue_id.to_string(), mailbox_id.to_string()));
+        self.record(SourceCall::Move(issue_id.to_string()));
         Ok(())
     }
 }
@@ -765,6 +800,58 @@ async fn spam_action_marks_spam_and_falls_back_to_closing() {
     assert_eq!(harness.report("2").state, SecurityReportState::Spam);
 }
 
+fn spam_verdict(harness: &Harness) {
+    harness.agent.respond(
+        Query::Screening,
+        json!({"verdict": "spam", "confidence": 0.95, "reason": "marketing"}),
+    );
+}
+
+#[tokio::test]
+async fn the_spam_note_is_written_before_the_conversation_is_closed() {
+    let harness = Harness::new();
+    spam_verdict(&harness);
+    harness
+        .route(&report_issue("1", REPORT_BODY, reported(0)))
+        .await;
+    assert_eq!(
+        harness.source.calls_on("1"),
+        vec![
+            SourceCall::Note("1".to_string()),
+            SourceCall::Resolve("1".to_string()),
+        ]
+    );
+
+    let config = SecurityInboxConfig {
+        spam_action: SpamAction::Spam,
+        ..test_config()
+    };
+    let harness = Harness::build(config, |inbox| inbox);
+    spam_verdict(&harness);
+    harness
+        .route(&report_issue("2", REPORT_BODY, reported(0)))
+        .await;
+    assert_eq!(
+        harness.source.calls_on("2"),
+        vec![
+            SourceCall::Note("2".to_string()),
+            SourceCall::MarkSpam("2".to_string()),
+        ]
+    );
+
+    harness.source.mark_spam_fails.store(true, Ordering::SeqCst);
+    harness
+        .route(&report_issue("3", REPORT_BODY, reported(1)))
+        .await;
+    assert_eq!(
+        harness.source.calls_on("3"),
+        vec![
+            SourceCall::Note("3".to_string()),
+            SourceCall::Resolve("3".to_string()),
+        ]
+    );
+}
+
 const SUPPORT_MAILBOX: &str = "249877";
 
 fn support_config() -> SecurityInboxConfig {
@@ -828,6 +915,22 @@ async fn a_refused_move_releases_the_report_for_the_next_poll() {
     assert_eq!(
         harness.inbox.poll_decision(&issue).unwrap(),
         SecurityPollDecision::Route
+    );
+}
+
+#[tokio::test]
+async fn the_support_note_is_written_before_the_conversation_moves() {
+    let harness = Harness::build(support_config(), |inbox| inbox);
+    support_verdict(&harness, 0.95);
+    harness
+        .route(&report_issue("1", REPORT_BODY, reported(0)))
+        .await;
+    assert_eq!(
+        harness.source.calls_on("1"),
+        vec![
+            SourceCall::Note("1".to_string()),
+            SourceCall::Move("1".to_string()),
+        ]
     );
 }
 
