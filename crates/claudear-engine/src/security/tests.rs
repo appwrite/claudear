@@ -2645,6 +2645,53 @@ async fn poll_decisions_follow_the_stored_state() {
 }
 
 #[tokio::test]
+async fn a_reporter_writing_after_the_cutoff_brings_an_old_conversation_in() {
+    let config = SecurityInboxConfig {
+        process_after: Some(reported(10)),
+        ..test_config()
+    };
+    let harness = Harness::build(config, |inbox| inbox);
+
+    let mut revived = report_issue("1", REPORT_BODY, reported(0));
+    revived.last_customer_message_at = Some(reported(20));
+    assert_eq!(
+        harness.inbox.poll_decision(&revived).unwrap(),
+        SecurityPollDecision::Route
+    );
+    harness.route(&revived).await;
+    let report = harness.report("1");
+    assert_eq!(report.state, SecurityReportState::Tracking);
+    assert_eq!(report.reported_at, reported(0));
+
+    let cases = [
+        (
+            "2",
+            Some(reported(0)),
+            Some(reported(5)),
+            SecurityPollDecision::Skip,
+        ),
+        ("3", None, Some(reported(20)), SecurityPollDecision::Route),
+        ("4", None, None, SecurityPollDecision::Skip),
+        (
+            "5",
+            Some(reported(20)),
+            Some(reported(5)),
+            SecurityPollDecision::Route,
+        ),
+    ];
+    for (conversation_id, created_at, last_customer_message_at, expected) in cases {
+        let mut issue = report_issue(conversation_id, REPORT_BODY, reported(0));
+        issue.created_at = created_at;
+        issue.last_customer_message_at = last_customer_message_at;
+        assert_eq!(
+            harness.inbox.poll_decision(&issue).unwrap(),
+            expected,
+            "conversation {conversation_id} created {created_at:?}, last customer message {last_customer_message_at:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn owner_pings_never_carry_the_reporter_or_report_text() {
     let config = SecurityInboxConfig {
         owner_mention: Some("<@owner>".to_string()),

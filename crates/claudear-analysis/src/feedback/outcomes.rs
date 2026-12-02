@@ -193,6 +193,7 @@ mod tests {
             metadata: Default::default(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         }
     }
 
@@ -1021,6 +1022,7 @@ mod tests {
             metadata: Default::default(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         };
         let issue2 = Issue {
             id: "2".to_string(),
@@ -1034,6 +1036,7 @@ mod tests {
             metadata: Default::default(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         };
         let o1 = FixOutcome::from_attempt(&attempt, &issue1, "p", Outcome::Merged);
         let o2 = FixOutcome::from_attempt(&attempt, &issue2, "p", Outcome::Merged);
@@ -1224,6 +1227,7 @@ mod tests {
             metadata: Default::default(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         };
         let outcome = FixOutcome::from_attempt(&attempt, &issue, "p", Outcome::Merged);
         assert!(outcome.issue_text.contains("Title only"));
@@ -1626,6 +1630,7 @@ mod tests {
             metadata: Default::default(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         };
         let attempt = create_test_attempt();
         let outcome = FixOutcome::from_attempt(&attempt, &issue, "p", Outcome::Merged);

@@ -2070,6 +2070,51 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn test_conversation_records_its_latest_customer_message_time() {
+        let list = r#"{"_embedded":{"conversations":[
+            {"id":42,"number":7,"subject":"s","status":"active","mailboxId":249891,
+             "createdAt":"2026-11-05T10:00:00Z",
+             "_embedded":{"threads":[
+                {"type":"customer","createdAt":"2026-11-05T12:00:00Z","body":"again"},
+                {"type":"message","createdAt":"2026-11-05T13:00:00Z","body":"agent"},
+                {"type":"customer","createdAt":"2026-11-05T10:00:00Z","body":"first"},
+                {"type":"customer","createdAt":"not a time","body":"garbled"},
+                {"type":"customer","body":"undated"},
+                {"type":"note","createdAt":"2026-11-05T14:00:00Z","body":"internal"}
+             ]}},
+            {"id":43,"number":8,"subject":"t","status":"active","mailboxId":249891,
+             "createdAt":"2026-11-05T10:00:00Z",
+             "_embedded":{"threads":[
+                {"type":"customer","body":"undated"},
+                {"type":"customer","createdAt":"not a time","body":"garbled"},
+                {"type":"message","createdAt":"2026-11-05T13:00:00Z","body":"agent"}
+             ]}}
+        ]}}"#;
+        let mock = MockHttpClient::new(vec![
+            ("/v2/oauth2/token", 200, TOKEN_BODY),
+            ("mailbox=249891", 200, list),
+            (
+                "mailbox=249877",
+                200,
+                r#"{"_embedded":{"conversations":[]}}"#,
+            ),
+        ]);
+        let source = HelpScoutSource::with_http_client(security_config(), mock);
+        let issues = source.fetch_issues().await.unwrap();
+        assert_eq!(issues.len(), 2);
+
+        let replied = issues.iter().find(|issue| issue.id == "42").unwrap();
+        assert_eq!(
+            replied.last_customer_message_at,
+            parse_rfc3339("2026-11-05T12:00:00Z")
+        );
+        assert_eq!(replied.created_at, parse_rfc3339("2026-11-05T10:00:00Z"));
+
+        let undated = issues.iter().find(|issue| issue.id == "43").unwrap();
+        assert_eq!(undated.last_customer_message_at, None);
+    }
+
     #[test]
     fn test_customer_threads_fall_back_to_reverse_api_order() {
         let threads = vec![

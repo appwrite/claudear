@@ -135,6 +135,9 @@ pub struct Issue {
     /// When the issue was last updated.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<DateTime<Utc>>,
+    /// When the customer last wrote on the issue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_customer_message_at: Option<DateTime<Utc>>,
 }
 
 impl Issue {
@@ -158,6 +161,7 @@ impl Issue {
             metadata: HashMap::new(),
             created_at: None,
             updated_at: None,
+            last_customer_message_at: None,
         }
     }
 
