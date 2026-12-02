@@ -446,6 +446,10 @@ impl<H: HttpClient> HelpScoutSource<H> {
             .map(|embedded| embedded.threads.as_slice())
             .unwrap_or_default();
         let customer_threads = customer_threads_oldest_first(threads);
+        issue.last_customer_message_at = customer_threads
+            .iter()
+            .filter_map(|thread| thread.created_at.as_deref().and_then(parse_rfc3339))
+            .max();
 
         issue.description = if security {
             security_description(&customer_threads)

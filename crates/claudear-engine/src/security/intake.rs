@@ -78,12 +78,15 @@ fn reply_outcome(verdict: &Verdict) -> Option<SecurityOutcome> {
 }
 
 impl SecurityInbox {
-    /// A conversation without a creation time is treated as old, so the
-    /// existing backlog stays untouched.
+    /// A conversation counts from the reporter's latest message, so a reporter
+    /// writing again after the cutoff brings an older conversation in. One
+    /// with neither a creation time nor a dated customer message is treated
+    /// as old, so the existing backlog stays untouched.
     fn predates_processing(&self, issue: &Issue) -> bool {
-        match (self.config.process_after, issue.created_at) {
+        let latest = issue.last_customer_message_at.max(issue.created_at);
+        match (self.config.process_after, latest) {
             (None, _) => false,
-            (Some(after), Some(created_at)) => created_at < after,
+            (Some(after), Some(latest)) => latest < after,
             (Some(_), None) => true,
         }
     }
