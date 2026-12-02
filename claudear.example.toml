@@ -670,7 +670,7 @@ poll_interval_ms = 300000
 # Security inbox. Requires a mailbox with the security profile.
 # [issues.helpscout.security]
 # enabled = true
-# process_after = "2026-11-05T00:00:00Z"   # required: never touch the existing backlog
+# process_after = "2026-11-05T00:00:00Z"   # required: conversations whose reporter last wrote before this are left alone
 # spam_action = "close"                     # "close" or "spam"
 # default_repository = "appwrite-labs/cloud"
 # owner_mention = "<@DISCORD_USER_ID>"      # prefixed to owner pings
