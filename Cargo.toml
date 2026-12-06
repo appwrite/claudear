@@ -68,7 +68,7 @@ zeroize = "1"
 rand = "0.10"
 
 # JWT for GitHub App authentication
-jsonwebtoken = { version = "11", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 
 # GraphQL for Linear
 graphql_client = { version = "0.16", features = ["reqwest-rustls"] }
