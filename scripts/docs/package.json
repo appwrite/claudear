@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "marked": "^15.0.0"
+    "marked": "^18.0.0"
   }
 }
