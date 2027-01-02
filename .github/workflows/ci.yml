@@ -38,7 +38,7 @@ jobs:
           components: rustfmt, clippy
 
       - name: Install cargo-binstall
-        uses: cargo-bins/cargo-binstall@a5d0b69e574a70d9a59f112cf7368a56239f4440 # main
+        uses: cargo-bins/cargo-binstall@dbda4874bf82bf1d680eaa76cd0b0887b6a38a6d # main
 
       - name: Install cargo-tarpaulin
         run: cargo binstall --no-confirm cargo-tarpaulin
